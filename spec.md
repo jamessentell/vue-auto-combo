@@ -9,10 +9,14 @@ third-party runtime dependencies, and follows the
 
 - **R1.1** The component renders a text input. As the user types, a dropdown
   listbox opens showing options that match the typed text.
-- **R1.2** Options are provided as a flat list of strings via the `options` prop.
+- **R1.2** Options are provided as a flat list via the `options` prop: strings,
+  `{ value, label }` objects, or a mix of both (see R13).
 - **R1.3** Matching is case-insensitive substring matching by default.
-- **R1.4** A custom `filter` function prop `(option, query) => boolean` may
-  replace the default matching.
+- **R1.4** A custom `filter` function prop
+  `(label, query, option) => boolean` may replace the default matching. `label`
+  is the option's display text (the string itself for string options) and
+  `option` is the original element from `options` (the string itself, or the
+  caller's object including any extra fields).
 - **R1.5** The matched portion of each suggestion is visually highlighted.
 - **R1.6** When no options match, a "no results" message is shown (configurable
   via the `noResultsText` prop). In free-text mode an "Add …" affordance is
@@ -205,3 +209,24 @@ third-party runtime dependencies, and follows the
 - **R12.3** The only runtime dependency is Vue itself.
 - **R12.4** Named export `AutoCombo` from the package root; styles importable
   as `vue-auto-combo/style.css`.
+
+## 13. Key-value options
+
+- **R13.1** `options` may contain `{ value, label }` objects (`AutoComboOption`,
+  extra fields allowed), alone or mixed with strings. A string option `s` is
+  treated exactly as `{ value: s, label: s }`. Options are
+  de-duplicated by `value`; the first occurrence wins.
+- **R13.2** The model, all events (`update:modelValue`, `select`, `remove`,
+  `create`), and `rules` carry values. Everything the user sees shows labels:
+  option rows and match highlighting, chips, the `chips: false` summary, the
+  single-select input text, chip `aria-label="Remove <label>"`, and the
+  screen-reader "Selected: …" description.
+- **R13.3** The default filter matches on the label; selected state
+  (`aria-selected`, checkmark, toggle) is by value.
+- **R13.4** In single-select mode the input shows the selected option's label,
+  and updates when the model changes externally or the options arrive later.
+  A value with no matching option is shown as the value itself.
+- **R13.5** In free-text mode, text that case-insensitively equals an option's
+  label selects that option (no `create`). Text equal to an option's `value`
+  also selects it without `create`. Other text is created as a value whose
+  label is itself.

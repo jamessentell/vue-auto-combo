@@ -1000,3 +1000,126 @@ describe('13. dropdown teleport, size-to-fit & appendTo (R1.11)', () => {
     wrapper.unmount()
   })
 })
+
+describe('14. key-value options (R13)', () => {
+  const COUNTRIES = [
+    { value: 'us', label: 'United States' },
+    { value: 'gb', label: 'United Kingdom' },
+    { value: 'fr', label: 'France' },
+  ]
+
+  it('R13.1 renders labels and puts the value in the model and events', async () => {
+    const wrapper = mountCombo({ options: COUNTRIES })
+    await type(wrapper, 'fra')
+    expect(optionTexts(wrapper)).toEqual(['France'])
+    await wrapper.find('.ac-option').trigger('click')
+    expect(wrapper.props('modelValue')).toBe('fr')
+    expect(wrapper.emitted('select')?.at(-1)).toEqual(['fr'])
+    wrapper.unmount()
+  })
+
+  it('R13.1 de-duplicates options by value, first wins', async () => {
+    const wrapper = mountCombo({
+      options: [...COUNTRIES, { value: 'us', label: 'USA' }],
+    })
+    await input(wrapper).trigger('focus')
+    expect(optionTexts(wrapper)).toEqual(['United States', 'United Kingdom', 'France'])
+    wrapper.unmount()
+  })
+
+  it('R13.3/R1.4 filters and highlights on the label; custom filter gets the original option', async () => {
+    const wrapper = mountCombo({ options: COUNTRIES })
+    await type(wrapper, 'us')
+    expect(optionTexts(wrapper)).toEqual([])
+    await type(wrapper, 'king')
+    expect(optionTexts(wrapper)).toEqual(['United Kingdom'])
+    expect(wrapper.find('.ac-match').text()).toBe('King')
+    wrapper.unmount()
+
+    const filter = vi.fn(
+      (label: string, q: string, option: { value: string; label: string }) => option.value === q,
+    )
+    const custom = mountCombo({ options: COUNTRIES, filter })
+    await type(custom, 'gb')
+    expect(optionTexts(custom)).toEqual(['United Kingdom'])
+    expect(filter.mock.calls.find(([label]) => label === 'United Kingdom')?.[2]).toBe(COUNTRIES[1])
+    custom.unmount()
+  })
+
+  it('R1.2/R13.1 accepts mixed string and object options; filter gets each original element', async () => {
+    const options = ['Other', { value: 'fr', label: 'France', code: 'FRA' }]
+    const filter = vi.fn((_label: string, _q: string, _option: unknown) => true)
+    const wrapper = mountCombo({ options, filter })
+    await type(wrapper, 'x')
+    expect(optionTexts(wrapper)).toEqual(['Other', 'France'])
+    expect(filter.mock.calls.map((call) => call[2])).toEqual(options)
+    expect(filter.mock.calls[1][2]).toBe(options[1])
+    await wrapper.findAll('.ac-option')[1].trigger('click')
+    expect(wrapper.props('modelValue')).toBe('fr')
+    wrapper.unmount()
+  })
+
+  it('R13.2/R13.3 chips, summary, and aria text show labels; selection is by value', async () => {
+    const wrapper = mountCombo({ options: COUNTRIES, multiple: true, modelValue: ['us', 'fr'] })
+    expect(wrapper.findAll('.ac-chip__text').map((c) => c.text())).toEqual(['United States', 'France'])
+    expect(wrapper.find('.ac-chip__remove').attributes('aria-label')).toBe('Remove United States')
+    expect(wrapper.find('.ac-sr-only').text()).toBe('Selected: United States, France')
+    await input(wrapper).trigger('focus')
+    expect(wrapper.findAll('.ac-option').map((o) => o.attributes('aria-selected'))).toEqual(['true', 'false', 'true'])
+    await wrapper.find('.ac-chip__remove').trigger('click')
+    expect(wrapper.props('modelValue')).toEqual(['fr'])
+    expect(wrapper.emitted('remove')?.at(-1)).toEqual(['us'])
+    wrapper.unmount()
+
+    const summary = mountCombo({ options: COUNTRIES, multiple: true, chips: false, modelValue: ['gb', 'fr'] })
+    expect(summary.find('.ac-summary').text()).toBe('United Kingdom, France')
+    summary.unmount()
+  })
+
+  it('R13.4 single-select input shows the label, incl. external changes and late options', async () => {
+    const wrapper = mountCombo({ options: COUNTRIES, modelValue: 'us' })
+    expect(input(wrapper).element.value).toBe('United States')
+    await input(wrapper).trigger('focus')
+    expect(optionTexts(wrapper)).toHaveLength(3)
+    await wrapper.setProps({ modelValue: 'gb' })
+    expect(input(wrapper).element.value).toBe('United Kingdom')
+    await wrapper.setProps({ modelValue: 'de' })
+    expect(input(wrapper).element.value).toBe('de')
+    await wrapper.setProps({ options: [...COUNTRIES, { value: 'de', label: 'Germany' }] })
+    expect(input(wrapper).element.value).toBe('Germany')
+    wrapper.unmount()
+  })
+
+  it('R13.5 free text matching a label selects that option; other text is created', async () => {
+    const wrapper = mountCombo({ options: COUNTRIES, freeText: true, createOption: false })
+    await type(wrapper, 'france')
+    await key(wrapper, 'Escape')
+    await key(wrapper, 'Enter')
+    expect(wrapper.props('modelValue')).toBe('fr')
+    expect(input(wrapper).element.value).toBe('France')
+    expect(wrapper.emitted('create')).toBeUndefined()
+
+    await type(wrapper, 'Spain')
+    await key(wrapper, 'Enter')
+    expect(wrapper.props('modelValue')).toBe('Spain')
+    expect(wrapper.emitted('create')?.at(-1)).toEqual(['Spain'])
+    expect(input(wrapper).element.value).toBe('Spain')
+
+    // An existing key typed as text selects that option; nothing is created.
+    await type(wrapper, 'gb')
+    await key(wrapper, 'Enter')
+    expect(wrapper.props('modelValue')).toBe('gb')
+    expect(input(wrapper).element.value).toBe('United Kingdom')
+    expect(wrapper.emitted('create')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('R13.2 rules receive values', async () => {
+    const rule = vi.fn(() => true as const)
+    const wrapper = mountCombo({ options: COUNTRIES, rules: [rule] })
+    await type(wrapper, 'fra')
+    await wrapper.find('.ac-option').trigger('click')
+    expect(rule).toHaveBeenLastCalledWith('fr')
+    wrapper.unmount()
+  })
+})

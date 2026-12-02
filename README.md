@@ -11,6 +11,7 @@ The full behavioral requirements live in [spec.md](./spec.md).
 ## Features
 
 - Autocomplete over a list of strings (case-insensitive substring matching, or bring your own `filter`)
+- Key-value options (`{ value, label }`): `v-model` and events carry the value, the UI shows the label
 - Single-select (`v-model` as `string | null`) and multi-select (`string[]`)
 - Chip-style display of multi-select values (or a plain text summary with `chips: false`)
 - Strict mode (values must come from `options`) or free-text entry (`freeText: true`) with a `create` event
@@ -59,17 +60,47 @@ const tags = ref(['vue'])            // multi-select
 
 Or register globally: `app.use(VueAutoCombo)` (default export).
 
+#### Key-value options
+
+Pass `{ value, label }` objects (type `AutoComboOption`) to show a label but
+store a key. `v-model`, events and `rules` get the `value`; everything visible
+shows the `label`. Strings and objects can be mixed, and objects may carry
+extra fields: `filter` gets your original element back, fully typed.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { AutoCombo } from 'vue-auto-combo'
+
+const countries = [
+  { value: 'us', label: 'United States', code: 'USA' },
+  { value: 'fr', label: 'France', code: 'FRA' },
+]
+const country = ref<string | null>('fr') // input shows "France"
+</script>
+
+<template>
+  <!-- `c` is your { value, label, code } object: no cast needed -->
+  <AutoCombo
+    v-model="country"
+    :options="countries"
+    :filter="(label, q, c) => c.code === q.toUpperCase() || label.includes(q)"
+    label="Country"
+  />
+</template>
+```
+
 ### Props
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `modelValue` | `string \| string[] \| null` | `null` | `v-model`; `string[]` when `multiple` |
-| `options` | `string[]` | — | Suggestions to autocomplete from |
+| `options` | `T[]`, `T extends string \| { value, label }` | — | Suggestions: strings, objects (extra fields allowed), or a mix |
 | `multiple` | `boolean` | `false` | Multi-select mode |
 | `chips` | `boolean` | `true` | Chip display for multi-select values |
 | `freeText` | `boolean` | `false` | Allow values not present in `options` |
 | `createOption` | `boolean` | `true` | Show the `Add "…"` row in free-text mode (Enter-based free text still works when off) |
-| `filter` | `(option, query) => boolean` | substring | Custom matcher |
+| `filter` | `(label, query, option) => boolean` | substring on label | Custom matcher; `option` is your original element (type `T`) |
 | `maxSelections` | `number` | — | Cap on multi-select values |
 | `placeholder` | `string` | `''` | Input placeholder |
 | `disabled` | `boolean` | `false` | Disable the whole control |
@@ -104,6 +135,8 @@ Or register globally: `app.use(VueAutoCombo)` (default export).
 | --- | --- |
 | `validate(): boolean` | Run `rules` now (e.g. on form submit); shows/clears the message and returns validity |
 | `focus(): void` | Focus the text input |
+
+Type the ref with the exported `AutoComboInstance` (the component is generic, so `InstanceType<typeof AutoCombo>` doesn't work): `ref<AutoComboInstance | null>(null)`.
 
 ## Styling
 

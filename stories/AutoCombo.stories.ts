@@ -36,7 +36,8 @@ const FRUITS = [
 
 const meta: Meta<typeof AutoCombo> = {
   title: 'Components/AutoCombo',
-  component: AutoCombo,
+  // Storybook's Meta type rejects a generic component.
+  component: AutoCombo as Meta<typeof AutoCombo>['component'],
   tags: ['autodocs'],
   args: {
     options: FRUITS,
@@ -146,6 +147,23 @@ export const StartsWithFilter: Story = {
   args: {
     filter: (option: string, query: string) =>
       option.toLowerCase().startsWith(query.toLowerCase()),
+  },
+}
+
+export const KeyValueOptions: Story = {
+  name: 'Key-value options',
+  render: bound(['us', 'fr']),
+  args: {
+    options: [
+      { value: 'us', label: 'United States' },
+      { value: 'gb', label: 'United Kingdom' },
+      { value: 'fr', label: 'France' },
+      { value: 'de', label: 'Germany' },
+      { value: 'jp', label: 'Japan' },
+    ],
+    multiple: true,
+    label: 'Countries',
+    placeholder: 'Search countries…',
   },
 }
 
